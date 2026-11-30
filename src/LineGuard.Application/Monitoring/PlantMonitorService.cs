@@ -9,6 +9,24 @@ using Microsoft.Extensions.Logging;
 
 namespace LineGuard.Application.Monitoring;
 
+/// <summary>
+/// Tracks real user activity (API calls, live hub connections) so the simulator can pause while nobody is using
+/// the system. Keep-alive pings must not count, otherwise a serverless database never scales to zero.
+/// </summary>
+public sealed class PlantActivityTracker(TimeProvider clock)
+{
+    private long _lastActivityTicks = clock.GetUtcNow().UtcTicks;
+    private int _liveConnections;
+
+    public void Touch() => Interlocked.Exchange(ref _lastActivityTicks, clock.GetUtcNow().UtcTicks);
+    public void Connected() { Interlocked.Increment(ref _liveConnections); Touch(); }
+    public void Disconnected() { Interlocked.Decrement(ref _liveConnections); Touch(); }
+
+    public bool IsIdle(TimeSpan after) =>
+        Volatile.Read(ref _liveConnections) <= 0 &&
+        clock.GetUtcNow().UtcTicks - Interlocked.Read(ref _lastActivityTicks) > after.Ticks;
+}
+
 /// <summary>Process-wide runtime state shared by the telemetry worker and the API.</summary>
 public sealed class PlantRuntimeState
 {

@@ -14,6 +14,7 @@ namespace LineGuard.Infrastructure.Hardware;
 /// <summary>FR-2.2: polls every machine once per second and streams telemetry.</summary>
 public sealed class TelemetryWorker(
     IServiceScopeFactory scopes,
+    PlantActivityTracker activity,
     IOptions<SimulatorOptions> options,
     ILogger<TelemetryWorker> logger) : BackgroundService
 {
@@ -22,8 +23,19 @@ public sealed class TelemetryWorker(
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(options.Value.TelemetryIntervalMs));
         logger.LogInformation("Telemetry worker started ({Interval} ms)", options.Value.TelemetryIntervalMs);
         var nextPurge = DateTime.UtcNow;
+        var paused = false;
         do
         {
+            var idleAfter = options.Value.IdleAfterMinutes;
+            if (idleAfter > 0 && activity.IsIdle(TimeSpan.FromMinutes(idleAfter)))
+            {
+                if (!paused) logger.LogInformation("No activity for {Minutes} min: simulator paused", idleAfter);
+                paused = true;
+                continue;
+            }
+            if (paused) logger.LogInformation("Activity detected: simulator resumed");
+            paused = false;
+
             try
             {
                 await using var scope = scopes.CreateAsyncScope();

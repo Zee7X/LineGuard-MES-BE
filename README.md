@@ -68,6 +68,11 @@ Recommended combination: **Neon** for PostgreSQL + **Render** for the API contai
 4. Optional CD: add the Render deploy hook URL as repository secret `RENDER_DEPLOY_HOOK_URL`; every push to `main`
    then builds `ghcr.io/zee7x/lineguard-api` and triggers a deploy.
 
+Keep-alive: ping `GET /alive` (no database access) every 10 minutes, e.g. with cron-job.org, so the Render
+instance does not spin down. With `Simulator__IdleAfterMinutes=10` the simulator, and therefore all database traffic,
+pauses when no signed-in user or live connection is active, so Neon can still scale to zero. Render gives 750 free
+instance hours per workspace per month; one always-on service uses about 730.
+
 Free-tier caveats: the Render free instance sleeps when idle (first request after a pause is slow, the simulator
 pauses while asleep) and Neon scales compute to zero. For a real plant run the API on-premises with PostgreSQL and the
 least-privilege roles described above, instead of migrating with the app role.

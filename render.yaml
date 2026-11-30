@@ -5,7 +5,7 @@ services:
     name: lineguard-api
     runtime: docker
     plan: free
-    region: singapore
+    region: ohio # same AWS region as the Neon database (us-east-2): DB round trips stay short
     healthCheckPath: /health
     autoDeploy: true
     envVars:
@@ -15,6 +15,8 @@ services:
         value: "true"
       - key: DataProtection__PersistToDatabase
         value: "true"
+      - key: Simulator__IdleAfterMinutes
+        value: "10" # pause simulator + DB traffic when nobody uses the app (Neon free compute hours)
       - key: Simulator__SensorLogRetentionHours
         value: "24" # keeps the Neon free tier (storage) small
       - key: Cors__AllowedOrigins__0

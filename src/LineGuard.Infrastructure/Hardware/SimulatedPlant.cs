@@ -19,6 +19,11 @@ public sealed class SimulatorOptions
     /// not GMP records; batches, downtime, alerts, QC and the audit trail are never deleted.
     /// </summary>
     public int SensorLogRetentionHours { get; set; }
+    /// <summary>
+    /// Pause telemetry ticks (and therefore all database traffic) after this many minutes without API calls or live
+    /// connections (0 = always run). Lets a serverless database such as Neon suspend while the API stays awake.
+    /// </summary>
+    public int IdleAfterMinutes { get; set; }
 }
 
 /// <summary>

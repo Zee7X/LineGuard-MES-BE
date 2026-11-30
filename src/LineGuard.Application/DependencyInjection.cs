@@ -22,6 +22,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<PlantRuntimeState>();
+        services.AddSingleton<PlantActivityTracker>();
         services.AddSingleton<SignatureTokenStore>();
 
         services.AddScoped<AuthService>();
