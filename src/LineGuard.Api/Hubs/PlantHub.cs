@@ -1,6 +1,7 @@
 using LineGuard.Api.Security;
 using LineGuard.Application.Common;
 using LineGuard.Application.Contracts;
+using LineGuard.Application.Monitoring;
 using LineGuard.Application.Realtime;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -24,8 +25,20 @@ public interface IPlantClient
 /// line (e.g. "L01") to save bandwidth. Alerts, batch, machine and downtime events go to every connection.
 /// </summary>
 [Authorize(Policy = Policies.ViewDashboard)]
-public sealed class PlantHub(IAppDbContext db, ILogger<PlantHub> logger) : Hub<IPlantClient>
+public sealed class PlantHub(IAppDbContext db, PlantActivityTracker activity, ILogger<PlantHub> logger) : Hub<IPlantClient>
 {
+    public override Task OnConnectedAsync()
+    {
+        activity.Connected();
+        return base.OnConnectedAsync();
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        activity.Disconnected();
+        return base.OnDisconnectedAsync(exception);
+    }
+
     public async Task SubscribeLineGroup(string lineArea)
     {
         var group = await ResolveGroupAsync(lineArea);

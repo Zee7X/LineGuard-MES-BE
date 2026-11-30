@@ -5,6 +5,7 @@ using LineGuard.Api.Infrastructure;
 using LineGuard.Api.Security;
 using LineGuard.Application;
 using LineGuard.Application.Common;
+using LineGuard.Application.Monitoring;
 using LineGuard.Application.Realtime;
 using LineGuard.Application.Security;
 using LineGuard.Infrastructure;
@@ -183,12 +184,21 @@ try
 
     app.UseCors();
     app.UseAuthentication();
+    // Signed-in API usage wakes the simulator (Simulator:IdleAfterMinutes). Anonymous traffic, /alive and /health
+    // do not, so bots or keep-alive pings cannot keep the database awake.
+    app.Use((ctx, next) =>
+    {
+        if (ctx.User.Identity?.IsAuthenticated == true) ctx.RequestServices.GetRequiredService<PlantActivityTracker>().Touch();
+        return next(ctx);
+    });
     app.UseRateLimiter();
     app.UseAuthorization();
 
     app.MapControllers();
     app.MapHub<PlantHub>("/hubs/plant", o => o.CloseOnAuthenticationExpiration = true);
     app.MapHealthChecks("/health").AllowAnonymous().DisableRateLimiting();
+    // Liveness for keep-alive pings (cron-job.org): no database access, so the database can still scale to zero.
+    app.MapGet("/alive", () => Results.Text("alive")).AllowAnonymous().DisableRateLimiting();
 
     await app.Services.InitializeDatabaseAsync(config);
     await app.RunAsync();
