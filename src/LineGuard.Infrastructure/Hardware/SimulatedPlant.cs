@@ -14,6 +14,11 @@ public sealed class SimulatorOptions
     public int ScaleIntervalMs { get; set; } = 500;
     /// <summary>Time a placed load fluctuates (±0.05 kg) before the scale reports STABLE.</summary>
     public double ScaleSettleSeconds { get; set; } = 2;
+    /// <summary>
+    /// Raw telemetry older than this is purged hourly (0 = keep forever). SensorLogs are high-volume measurements,
+    /// not GMP records; batches, downtime, alerts, QC and the audit trail are never deleted.
+    /// </summary>
+    public int SensorLogRetentionHours { get; set; }
 }
 
 /// <summary>

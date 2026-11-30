@@ -33,6 +33,9 @@ TO lineguard_app;
 -- Data Protection key ring (only used with DataProtection:PersistToDatabase=true).
 GRANT SELECT, INSERT ON "DataProtectionKeys" TO lineguard_app;
 
+-- Only needed with Simulator:SensorLogRetentionHours > 0 (raw telemetry purge). Never on operational tables.
+-- GRANT DELETE ON "SensorLogs" TO lineguard_app;
+
 -- Audit trail: append-only at the engine level.
 GRANT SELECT, INSERT ON "AuditLogs" TO lineguard_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON "AuditLogs" FROM lineguard_app;

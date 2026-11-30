@@ -2,6 +2,8 @@ using LineGuard.Application.Contracts;
 using LineGuard.Application.Hardware;
 using LineGuard.Application.Monitoring;
 using LineGuard.Application.Realtime;
+using LineGuard.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -19,12 +21,23 @@ public sealed class TelemetryWorker(
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(options.Value.TelemetryIntervalMs));
         logger.LogInformation("Telemetry worker started ({Interval} ms)", options.Value.TelemetryIntervalMs);
+        var nextPurge = DateTime.UtcNow;
         do
         {
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<PlantMonitorService>().TickAsync(stoppingToken);
+
+                var retention = options.Value.SensorLogRetentionHours;
+                if (retention > 0 && DateTime.UtcNow >= nextPurge)
+                {
+                    nextPurge = DateTime.UtcNow.AddHours(1);
+                    var cutoff = DateTime.UtcNow.AddHours(-retention);
+                    var deleted = await scope.ServiceProvider.GetRequiredService<LineGuardDbContext>().SensorLogs
+                        .Where(s => s.RecordedAtUtc < cutoff).ExecuteDeleteAsync(stoppingToken);
+                    if (deleted > 0) logger.LogInformation("Purged {Count} sensor logs older than {Hours} h", deleted, retention);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
