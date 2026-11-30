@@ -1,6 +1,7 @@
 using LineGuard.Application.Common;
 using LineGuard.Domain;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace LineGuard.Infrastructure.Persistence;
 
 public sealed class LineGuardDbContext(DbContextOptions<LineGuardDbContext> options, IDataProtectionProvider dataProtection)
-    : DbContext(options), IAppDbContext
+    : DbContext(options), IAppDbContext, IDataProtectionKeyContext
 {
     public const string FormulationProtectorPurpose = "LineGuard.Product.Formulation.v1";
 
@@ -22,6 +23,9 @@ public sealed class LineGuardDbContext(DbContextOptions<LineGuardDbContext> opti
     public DbSet<DowntimeLog> DowntimeLogs => Set<DowntimeLog>();
     public DbSet<AlertEvent> AlertEvents => Set<AlertEvent>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    /// <summary>Data Protection key ring, used when the host has no persistent disk (DataProtection:PersistToDatabase).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     /// <summary>
     /// The model captures the Data Protection provider (formulation encryption), so the model cache is keyed per provider.

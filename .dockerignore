@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/logs/
+**/keys/
+**/*.db*
+.git/
+.github/
+tests/
+deploy/

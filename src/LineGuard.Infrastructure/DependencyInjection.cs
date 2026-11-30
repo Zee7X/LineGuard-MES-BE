@@ -44,7 +44,16 @@ public static class DependencyInjection
                 ValidationAlgorithm = ValidationAlgorithm.HMACSHA256,
             });
         var keysPath = config["DataProtection:KeysPath"];
-        if (!string.IsNullOrWhiteSpace(keysPath)) dp.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        if (config.GetValue("DataProtection:PersistToDatabase", false))
+        {
+            // Containers without a persistent disk (e.g. free cloud tiers): keep the key ring in the database so
+            // encrypted data survives restarts. Prefer a file/KMS key store with OS ACLs in a real plant.
+            dp.PersistKeysToDbContext<LineGuardDbContext>();
+        }
+        else if (!string.IsNullOrWhiteSpace(keysPath))
+        {
+            dp.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        }
 
         var provider = config.GetValue("Database:Provider", DatabaseProvider.PostgreSQL);
         var connectionString = config.GetConnectionString("LineGuard")
@@ -92,6 +101,11 @@ public static class DependencyInjection
         var db = scope.ServiceProvider.GetRequiredService<LineGuardDbContext>();
         if (db.Database.IsSqlite()) await db.Database.EnsureCreatedAsync(ct);
         else if (config.GetValue("Database:ApplyMigrationsOnStartup", false)) await db.Database.MigrateAsync(ct);
+
+        // Create/load the Data Protection key ring now, outside any data transaction (with the DB key store a key
+        // created lazily inside a SaveChanges would contend for the same database).
+        scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector(LineGuardDbContext.FormulationProtectorPurpose).Protect("warm-up");
         await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync(ct);
     }
 }
