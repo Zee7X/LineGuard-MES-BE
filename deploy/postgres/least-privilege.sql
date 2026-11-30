@@ -30,6 +30,9 @@ GRANT SELECT, INSERT, UPDATE ON
     "ProductionBatches", "QcInspections", "DowntimeLogs", "AlertEvents"
 TO lineguard_app;
 
+-- Data Protection key ring (only used with DataProtection:PersistToDatabase=true).
+GRANT SELECT, INSERT ON "DataProtectionKeys" TO lineguard_app;
+
 -- Audit trail: append-only at the engine level.
 GRANT SELECT, INSERT ON "AuditLogs" TO lineguard_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON "AuditLogs" FROM lineguard_app;

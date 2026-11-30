@@ -12,6 +12,7 @@ using LineGuard.Infrastructure.Persistence;
 using LineGuard.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 
@@ -137,8 +138,23 @@ try
         });
     }
 
+    // Behind a TLS-terminating reverse proxy (Render, Fly, nginx): trust X-Forwarded-For/Proto so client IPs,
+    // rate limiting and HTTPS detection are correct. Enable only when the proxy is the sole entry point.
+    var behindProxy = config.GetValue("ForwardedHeaders:Enabled", false);
+    if (behindProxy)
+    {
+        builder.Services.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            o.ForwardLimit = 1;
+            o.KnownNetworks.Clear();
+            o.KnownProxies.Clear();
+        });
+    }
+
     var app = builder.Build();
 
+    if (behindProxy) app.UseForwardedHeaders();
     app.UseMiddleware<CorrelationIdMiddleware>();
     app.UseSerilogRequestLogging(o =>
     {
